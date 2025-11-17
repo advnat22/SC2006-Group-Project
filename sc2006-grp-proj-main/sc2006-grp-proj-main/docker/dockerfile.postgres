@@ -1,0 +1,14 @@
+FROM postgres:16
+
+# Install dos2unix to clean CRLF if needed
+RUN apt-get update && apt-get install -y dos2unix
+
+# Copy ALL init scripts into the initdb directory
+COPY ./setup/init.sh /docker-entrypoint-initdb.d/init.sh
+COPY ./setup/db-init.sh /docker-entrypoint-initdb.d/db-init.sh
+
+# Normalize and ensure execute permissions
+RUN dos2unix /docker-entrypoint-initdb.d/init.sh \
+    && dos2unix /docker-entrypoint-initdb.d/db-init.sh \
+    && chmod +x /docker-entrypoint-initdb.d/init.sh \
+    && chmod +x /docker-entrypoint-initdb.d/db-init.sh

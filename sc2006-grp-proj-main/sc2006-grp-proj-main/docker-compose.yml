@@ -1,0 +1,161 @@
+services:
+  # School Search Backend (Node.js)
+  school-backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ${BACKEND_CONTAINER_NAME:-school-search-backend}
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    environment:
+      # Keycloak variables for internal communication
+      - KEYCLOAK_ISSUER_URI=${KEYCLOAK_ISSUER_URI:-http://keycloak:8080/realms/schoolsearch}
+      - KEYCLOAK_JWK_SET_URI=${KEYCLOAK_JWK_SET_URI:-http://keycloak:8080/realms/schoolsearch/protocol/openid-connect/certs}
+      # Keycloak variables for admin tasks (registration)
+      - KEYCLOAK_ADMIN_USERNAME=${KC_BOOTSTRAP_ADMIN_USERNAME}
+      - KEYCLOAK_ADMIN_PASSWORD=${KC_BOOTSTRAP_ADMIN_PASSWORD}
+      - KEYCLOAK_CLIENT_ID=${KEYCLOAK_CLIENT_ID:-schoolsearch-frontend}
+      # Other general environment variables
+      - NODE_ENV=production
+      - PORT=8080
+      - CONTEXT_PATH=/api
+      - CSV_DATA_PATH=/app/database
+      - CORS_ALLOWED_ORIGINS=http://localhost:3000
+      # DB connection to Postgres container
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=schoolsearch
+      - DB_USER=${POSTGRES_USER:-admin}
+      - DB_PASSWORD=${POSTGRES_PASSWORD}
+    volumes:
+      - ./database:/app/database:ro
+    networks:
+      - app-network
+    # Wait for both postgres and keycloak to report as healthy
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    restart: unless-stopped
+    # New Backend Health Check: Pings the API health endpoint every 5 minutes
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/api/health"]
+      interval: 5m
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  pgadmin:
+    image: dpage/pgadmin4:9.8.0
+    container_name: ${PGADMIN_CONTAINER_NAME:-pgadmin4}
+    restart: unless-stopped
+    ports:
+      - "${PGADMIN_PORT:-9090}:80"
+    env_file:
+      - .env
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD}
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    networks:
+      - app-network
+
+  postgres:
+    build:
+      context: .
+      dockerfile: ./docker/dockerfile.postgres
+    container_name: ${POSTGRES_CONTAINER_NAME:-keycloak-postgres}
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      POSTGRES_HOST: postgres
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - app-network
+    # Health check for readiness
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  keycloak:
+    container_name: ${KEYCLOAK_CONTAINER_NAME:-keycloak-backend}
+    build:
+      context: .
+      dockerfile: docker/dockerfile.keycloak
+    env_file:
+      - .env
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: ${KC_DB_USERNAME}
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD}
+      KC_HEALTH_ENABLED: true
+      KC_HOSTNAME: ${KC_HOSTNAME}
+      KC_HOSTNAME_STRICT: ${KC_HOSTNAME_STRICT}
+
+    ports:
+      - "${KEYCLOAK_PORT:-8081}:8080"
+    command: ["start"]
+    networks:
+      - app-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+    healthcheck:
+      test: ["CMD-SHELL", "curl --head -fsS http://localhost:8000/health/ready || exit 0"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+
+  school-frontend:
+    build:
+      context: ./frontend/schoolfinder
+      dockerfile: Dockerfile
+    container_name: ${FRONTEND_CONTAINER_NAME:-school-search-frontend}
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    environment:
+      # Use internal Docker network name for API
+      - REACT_APP_API_URL=http://school-backend:8080/api 
+      # Use exposed host port for Keycloak for browser redirection
+      - REACT_APP_KEYCLOAK_URL=http://localhost:8081
+      - REACT_APP_KEYCLOAK_REALM=schoolsearch
+      - REACT_APP_KEYCLOAK_CLIENT_ID=schoolsearch-frontend
+    depends_on:
+      school-backend:
+        condition: service_started
+    networks:
+      - app-network
+    restart: unless-stopped
+    # New Frontend Health Check: Pings the web server every 5 minutes
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/"]
+      interval: 5m
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  keycloak_data:
+  postgres_data:
+  school_data:
+  pgadmin_data:
+
+networks:
+  app-network:
+    driver: bridge

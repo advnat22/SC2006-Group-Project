@@ -1,0 +1,169 @@
+/* Notes Feature Styles */
+
+/* Sticky Note Popup Animation */
+@keyframes slideInBounce {
+  0% {
+    transform: translateY(-100px) scale(0.8);
+    opacity: 0;
+  }
+  60% {
+    transform: translateY(10px) scale(1.02);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+/* Notes Button Pulse Animation */
+@keyframes notificationPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(234, 179, 8, 0.7);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(234, 179, 8, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(234, 179, 8, 0);
+  }
+}
+
+/* Sticky Note Style */
+.sticky-note {
+  background: linear-gradient(135deg, #fff9c4 0%, #ffeb3b 100%);
+  position: relative;
+  box-shadow: 
+    0 10px 30px rgba(0,0,0,0.2),
+    inset 0 -2px 0 rgba(0,0,0,0.05);
+  transition: all 0.3s ease;
+}
+
+.sticky-note::before {
+  content: '';
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100px;
+  height: 20px;
+  background: rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  filter: blur(20px);
+}
+
+/* Notes Textarea Custom Style */
+.notes-textarea {
+  font-family: 'Kalam', cursive, 'Comic Sans MS', cursive;
+  background: repeating-linear-gradient(
+    transparent,
+    transparent 28px,
+    #e0e0e0 28px,
+    #e0e0e0 29px
+  );
+  line-height: 29px;
+  padding: 8px 10px;
+}
+
+/* Save Success Animation */
+@keyframes savedSuccess {
+  0% { 
+    transform: scale(1); 
+    background-color: #ffeb3b;
+  }
+  50% { 
+    transform: scale(1.05); 
+    background-color: #4ade80;
+    box-shadow: 0 15px 40px rgba(74, 222, 128, 0.3);
+  }
+  100% { 
+    transform: scale(1); 
+    background-color: #ffeb3b;
+  }
+}
+
+.notes-saved {
+  animation: savedSuccess 0.6s ease-in-out;
+}
+
+/* Notes Icon Notification Dot */
+.has-notes::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 8px;
+  height: 8px;
+  background: #ef4444;
+  border-radius: 50%;
+  animation: notificationPulse 2s infinite;
+}
+
+/* Hover Effects */
+.notes-button {
+  transition: all 0.3s ease;
+  cursor: pointer;
+}
+
+.notes-button:hover {
+  transform: scale(1.1) rotate(5deg);
+}
+
+/* Responsive Design for Notes Popup */
+@media (max-width: 640px) {
+  .sticky-note {
+    margin: 20px;
+    max-height: 80vh;
+    overflow-y: auto;
+  }
+}
+
+/* Custom Scrollbar for Notes */
+.notes-content::-webkit-scrollbar {
+  width: 8px;
+}
+
+.notes-content::-webkit-scrollbar-track {
+  background: rgba(255, 235, 59, 0.2);
+  border-radius: 4px;
+}
+
+.notes-content::-webkit-scrollbar-thumb {
+  background: rgba(255, 193, 7, 0.6);
+  border-radius: 4px;
+}
+
+.notes-content::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 193, 7, 0.8);
+}
+
+/* Tooltip Style */
+.tooltip {
+  position: absolute;
+  background: #1f2937;
+  color: white;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+  z-index: 1000;
+}
+
+.tooltip::after {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-bottom: 4px solid #1f2937;
+}
+
+.notes-button:hover .tooltip {
+  opacity: 1;
+}
